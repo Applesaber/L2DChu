@@ -1,0 +1,63 @@
+# 单角色挂载配置，放置于 <游戏根>\bin\mods\L2DChu\models\<任意自定义目录名>\live2d.toml
+# 支持两种模式（二选一）：
+#   1. [character] 独立新建角色：自动在当前目录生成 .pack\ 并通过 AppleChu 虚拟挂载为无冲突的 option\Axxx，
+#      绝不碰 A000/A001 或本地已有真实包，也不覆盖原版角色、不触碰游戏根目录的 option\
+#   2. [target] 覆盖既有角色：直接把模型挂到原版角色的 ddsImage 上
+
+# === 模式 A：独立新建角色（推荐） ===
+[character]
+# 可选：自定义角色 ID（省略时自动从空闲高段分配并保持稳定；若与本地真实角色冲突会自动跳过防覆盖）
+id = 500010
+name = "玲"
+sort_name = "レイ"
+# 可选：自定义作品分组 ID（省略时自动避开本地已有分组；若填已有原版分组如 9000 则仅引用不覆盖）
+# works_id = 9900
+works_name = "Live2D"
+illustrator = "Live2D"
+# 可选：期望的 4 字符虚拟包名 Axxx（省略时动态跳过 A000/A001 及本地全部真实 option\A* 自动分配）
+# pack_name = "A190"
+# 可选：自定义静态图（相对当前模型目录的 PNG），配合下方 [slots] 关闭对应槽位即可显示自定义静态头像/卡面
+# custom_body_png = "body.png"
+# custom_card_png = "card.png"
+# custom_avatar_png = "avatar.png"
+
+# === 模式 B：覆盖既有游戏角色（与 [character] 二选一） ===
+# [target]
+# dds_image_id = 10
+# chara_id = 1
+# variant = 0
+
+[slots]
+# 控制哪些尺寸由 Live2D 动态渲染；设为 false 时保留 .pack\ 内（或原版）静态 DDS
+body_1080 = true
+card_512 = true
+avatar_128 = true
+
+[model]
+# 相对于当前目录的 .model3.json 文件（省略时自动查找根目录或一层子目录内第一个 *.model3.json）
+# model_json = "model.model3.json"
+# 可选：指定待机动作文件或动作组名（省略时自动按 Idle 组 / *待机* / *Idle* 匹配）
+# motion = "微笑待机.motion3.json"
+# motion_group = "Idle"
+# 可选：默认表情文件（.exp3.json）
+# expression = ""
+# 单独覆盖该角色的帧率上限或贴图边长上限
+fps = 60
+# max_texture_size = 2048
+
+[body]
+# 大立绘（1080 / 512）取景参数
+scale = 1.0
+offset_x = 0.0
+offset_y = 0.0
+# 大立绘顶部渐隐比例（0.08 = 顶部 8% 平滑淡出，0.0 = 关闭）
+top_fade = 0.08
+
+[avatar]
+# 小头像（<= 192px）独立取景参数（avatar_128 = true 时生效）
+auto_head = true
+scale = 1.0
+offset_x = 0.0
+offset_y = 0.0
+# 头部模式下额外放大倍数（1.0 = 自动框住头部区域）
+head_zoom = 1.0

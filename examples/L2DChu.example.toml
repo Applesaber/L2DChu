@@ -1,0 +1,22 @@
+# L2DChu 全局配置，放置于 <游戏根>\bin\mods\config\L2DChu.toml
+
+# 全局开关
+enabled = true
+
+# 默认动画帧率上限（0 表示跟随游戏刷新率）
+default_fps = 60
+
+# 模型贴图最大边长，避免 32 位进程因多张 4K 贴图耗尽虚拟地址空间
+max_texture_size = 2048
+
+# 单帧渲染时间软预算（毫秒），超出后本帧其余次要纹理顺延至下一帧以防音游掉帧
+frame_budget_ms = 1.5
+
+# 空闲模型卸载时间（秒），离开界面超过此时长自动释放模型与显存
+idle_unload_secs = 60.0
+
+# 自定义资源根目录（相对 bin\mods，默认 L2DChu）
+resource_dir = "L2DChu"
+
+# 详细诊断日志
+verbose = false
