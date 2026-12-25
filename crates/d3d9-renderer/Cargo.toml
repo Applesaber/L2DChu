@@ -1,0 +1,10 @@
+[package]
+name = "d3d9-renderer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+live2d-runtime = { path = "../live2d-runtime" }
+png.workspace = true
+windows-sys.workspace = true
