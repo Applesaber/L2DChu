@@ -1,0 +1,135 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+env:
+  # 可在仓库 Variables 中配置 CUBISM_SDK_URL / CUBISM_SDK_SHA256 覆盖默认 SDK 版本
+  CUBISM_SDK_URL: ${{ vars.CUBISM_SDK_URL || 'https://cubism.live2d.com/sdk-native/bin/CubismSdkForNative-5-r.5.zip' }}
+  CUBISM_SDK_SHA256: ${{ vars.CUBISM_SDK_SHA256 || '7FF3A4BBC19C0A8728965AA522AB77EB11B252916453E68A8A78D3B71188BB12' }}
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+          components: clippy,rustfmt
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Workspace tests
+        run: cargo test --workspace --target i686-pc-windows-msvc
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --target i686-pc-windows-msvc -- -D warnings
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build l2dchu.dll
+        run: cargo build --release --target i686-pc-windows-msvc
+
+      - name: Cache Live2D Cubism Core (x86)
+        id: cubism-cache
+        uses: actions/cache@v4
+        with:
+          path: _cubism_core
+          key: cubism-core-x86-${{ env.CUBISM_SDK_SHA256 }}
+
+      - name: Fetch Live2DCubismCore.dll from official SDK
+        if: steps.cubism-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zipPath = Join-Path $env:RUNNER_TEMP 'CubismSdkForNative.zip'
+          Invoke-WebRequest -Uri $env:CUBISM_SDK_URL -OutFile $zipPath
+
+          # 校验官方压缩包 SHA256，防止下载损坏或上游内容变更导致错误打包
+          $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
+          if ($actualHash -ne $env:CUBISM_SDK_SHA256.ToUpperInvariant()) {
+            throw "Cubism SDK SHA256 mismatch: expected $($env:CUBISM_SDK_SHA256), got $actualHash"
+          }
+
+          $coreDir = Join-Path (Get-Location) '_cubism_core'
+          New-Item -ItemType Directory -Path $coreDir -Force | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $dllEntry = $archive.Entries | Where-Object { $_.FullName -like '*/Core/dll/windows/x86/Live2DCubismCore.dll' } | Select-Object -First 1
+            if (-not $dllEntry) {
+              throw 'Live2DCubismCore.dll (x86) not found in Cubism SDK archive'
+            }
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($dllEntry, (Join-Path $coreDir 'Live2DCubismCore.dll'), $true)
+
+            $licenseEntry = $archive.Entries | Where-Object { $_.FullName -like '*/Core/LICENSE.md' } | Select-Object -First 1
+            if ($licenseEntry) {
+              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($licenseEntry, (Join-Path $coreDir 'Live2DCubismCore.LICENSE.md'), $true)
+            }
+          } finally {
+            $archive.Dispose()
+            Remove-Item -LiteralPath $zipPath -ErrorAction SilentlyContinue
+          }
+
+      - name: Assemble L2DChu package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path 'dist/L2DChu/config', 'dist/L2DChu/L2DChu/runtime', 'dist/L2DChu/L2DChu/models' -Force | Out-Null
+          Copy-Item -Force 'target/i686-pc-windows-msvc/release/l2dchu.dll' 'dist/L2DChu/l2dchu.dll'
+          Copy-Item -Force 'examples/L2DChu.example.toml' 'dist/L2DChu/config/L2DChu.toml'
+          Copy-Item -Force 'examples/model.example.toml' 'dist/L2DChu/L2DChu/models/model.example.toml'
+          Copy-Item -Force '_cubism_core/Live2DCubismCore.dll' 'dist/L2DChu/L2DChu/runtime/Live2DCubismCore.dll'
+          if (Test-Path '_cubism_core/Live2DCubismCore.LICENSE.md') {
+            Copy-Item -Force '_cubism_core/Live2DCubismCore.LICENSE.md' 'dist/L2DChu/L2DChu/runtime/Live2DCubismCore.LICENSE.md'
+          }
+
+      - name: Upload L2DChu artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: L2DChu
+          path: dist/L2DChu
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: L2DChu
+          path: L2DChu
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path L2DChu/* -DestinationPath "L2DChu-${{ github.ref_name }}.zip"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: "L2DChu-*.zip"
+          generate_release_notes: true
