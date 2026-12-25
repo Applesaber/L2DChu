@@ -1,0 +1,10 @@
+/target
+/dist
+/_cubism_core
+**/*.log
+**/*.png
+*.zip
+# Live2D Cubism Core 闭源二进制不入库，由用户按说明自行下载放入运行目录
+**/Live2DCubismCore.dll
+**/Live2DCubismCore.lib
+/thirdparty/cubism/
