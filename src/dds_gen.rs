@@ -334,7 +334,7 @@ mod tests {
     #[test]
     fn dxt5_encoder_produces_valid_fourcc_and_size() {
         let mut rgba = vec![0u8; 16 * 16 * 4];
-        for px in rgba.chunks_exact_mut(4) {
+        for px in rgba.as_chunks_mut::<4>().0 {
             px[0] = 240;
             px[1] = 120;
             px[2] = 60;
